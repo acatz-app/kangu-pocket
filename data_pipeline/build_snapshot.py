@@ -11,6 +11,7 @@ import math
 import re
 import shutil
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -136,14 +137,18 @@ def calc_bb_width(closes: list[float], period: int = 20) -> float:
     return round((4.0 * math.sqrt(var)) / mean, 4)
 
 
-def fetch_json(client: httpx.Client, url: str) -> Any | None:
-    try:
-        resp = client.get(url)
-        resp.raise_for_status()
-        return resp.json()
-    except Exception as exc:  # noqa: BLE001
-        print(f"[警告] 抓取失敗 {url}: {exc}")
-        return None
+def fetch_json(client: httpx.Client, url: str, retries: int = 3) -> Any | None:
+    """抓取官方 JSON 端點，含自動退避重試，避免 TPEx/TWSE 偶發逾時。"""
+    for attempt in range(1, retries + 1):
+        try:
+            resp = client.get(url)
+            resp.raise_for_status()
+            return resp.json()
+        except Exception as exc:  # noqa: BLE001
+            print(f"[警告] 第 {attempt}/{retries} 次抓取失敗 {url}: {exc}")
+            if attempt < retries:
+                time.sleep(2.0 * attempt)
+    return None
 
 
 def parse_twse_stocks(raw: Any) -> tuple[str | None, list[dict[str, Any]]]:
@@ -329,7 +334,7 @@ def build_snapshot() -> int:
         "User-Agent": "Mozilla/5.0 (compatible; KanguPocketSnapshot/1.0)",
         "Accept": "application/json",
     }
-    with httpx.Client(timeout=20.0, headers=headers, follow_redirects=True) as client:
+    with httpx.Client(timeout=35.0, headers=headers, follow_redirects=True) as client:
         twse_raw = fetch_json(client, URL_TWSE_STOCK_DAY_ALL)
         tpex_raw = fetch_json(client, URL_TPEX_DAILY_QUOTES)
         fmtqik_raw = fetch_json(client, URL_TWSE_FMTQIK)
