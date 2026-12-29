@@ -2,9 +2,12 @@ name: Daily TWSE Post-Market Snapshot Sync
 
 on:
   schedule:
-    # 每週一至週五台北時間 18:35 與 21:35（UTC 10:35 與 13:35）
+    # 台北時間 18:35、21:35、23:35（週一至週五）與隔天開盤前 08:15（週二至週六）補抓
+    # （對應 UTC 10:35、13:35、15:35、00:15），確保 TWSE OpenAPI 晚更新仍可自動同步
     - cron: '35 10 * * 1-5'
     - cron: '35 13 * * 1-5'
+    - cron: '35 15 * * 1-5'
+    - cron: '15 0 * * 2-6'
   workflow_dispatch:
 
 permissions:
